@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light">
+<title>Pramanix</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&display=swap">
+<style id="gate-style">
+  html, body { height: 100%; margin: 0; }
+  body { font-family: "Inter", -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; color: #172B4D; background: linear-gradient(160deg, #09326C, #0C2A5C); display: grid; place-items: center; padding: 16px; box-sizing: border-box; }
+  .gate { width: min(380px, 100%); background: #fff; border-radius: 8px; padding: 28px; box-shadow: 0 8px 24px rgba(9,30,66,.35); box-sizing: border-box; }
+  .gate-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .gate-mark { width: 38px; height: 38px; border-radius: 8px; background: #0C66E4; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 20px; }
+  .gate h1 { font-size: 20px; margin: 0; } .gate p { margin: 2px 0 0; color: #626F86; font-size: 12.5px; }
+  .gate label { display: block; font-size: 12px; font-weight: 600; color: #44546F; margin: 14px 0 4px; }
+  .gate input { width: 100%; box-sizing: border-box; border: 2px solid #DCDFE4; border-radius: 3px; padding: 8px 10px; font: inherit; color: inherit; }
+  .gate input:focus { outline: none; border-color: #0C66E4; }
+  .gate button { margin-top: 18px; width: 100%; border: 0; border-radius: 3px; background: #0C66E4; color: #fff; font: inherit; font-weight: 600; padding: 10px; cursor: pointer; }
+  .gate button:hover { background: #0055CC; } .gate button[disabled] { background: #8590A2; cursor: wait; }
+  .gate .err { margin-top: 12px; color: #AE2E24; background: #FFECEB; border-radius: 3px; padding: 8px 10px; font-size: 13px; }
+  .gate .note { margin-top: 14px; font-size: 12px; color: #626F86; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<form class="gate" id="gate" autocomplete="off">
+  <div class="gate-brand"><div class="gate-mark" aria-hidden="true">P</div><div><h1>Pramanix</h1><p>Product prototype · restricted access</p></div></div>
+  <label for="gate-user">Username</label>
+  <input id="gate-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+  <label for="gate-pass">Password</label>
+  <input id="gate-pass" name="password" type="password" autocomplete="current-password" required>
+  <button id="gate-go" type="submit">Sign in</button>
+  <div class="err" id="gate-err" role="alert" hidden></div>
+  <div class="note">This prototype is shared by invitation. Ask the person who sent you the link for access.</div>
+</form>
+<script src="app.enc.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = window.__PX_ENC, KEY = 'px-gate-key';
+  var form = document.getElementById('gate'), err = document.getElementById('gate-err'), btn = document.getElementById('gate-go');
+  function b64(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function toB64(buf) { var a = new Uint8Array(buf), s = ''; for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
+  function fail(msg) { err.textContent = msg; err.hidden = false; btn.disabled = false; btn.textContent = 'Sign in'; }
+  function open(raw) {
+    return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt'])
+      .then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(E.iv) }, k, b64(E.data)); })
+      .then(function (plain) {
+        var app = JSON.parse(new TextDecoder().decode(plain));
+        try { sessionStorage.setItem(KEY, toB64(raw)); } catch (e) {}
+        document.getElementById('gate-style').remove(); form.remove();
+        var st = document.createElement('style'); st.textContent = app.css; document.head.appendChild(st);
+        document.body.insertAdjacentHTML('beforeend', app.markup);
+        var sc = document.createElement('script'); sc.textContent = app.js; document.body.appendChild(sc);
+      });
+  }
+  function derive(user, pass) {
+    var enc = new TextEncoder();
+    return crypto.subtle.importKey('raw', enc.encode(user.trim().toLowerCase() + '\n' + pass), 'PBKDF2', false, ['deriveBits'])
+      .then(function (k) { return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(E.salt), iterations: E.iter }, k, 256); });
+  }
+  if (!window.crypto || !crypto.subtle) { fail('This browser cannot open the prototype. Use a current browser over https.'); btn.disabled = true; return; }
+  var saved = null; try { saved = sessionStorage.getItem(KEY); } catch (e) {}
+  if (saved) { form.hidden = true; open(b64(saved)).catch(function () { try { sessionStorage.removeItem(KEY); } catch (e) {} form.hidden = false; }); }
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault(); err.hidden = true; btn.disabled = true; btn.textContent = 'Checking…';
+    var u = document.getElementById('gate-user').value, p = document.getElementById('gate-pass').value;
+    derive(u, p).then(open).catch(function () { document.getElementById('gate-pass').value = ''; fail('Incorrect username or password.'); });
+  });
+})();
+</script>
+</body>
+</html>
